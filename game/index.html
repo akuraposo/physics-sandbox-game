@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CrashYard — Physics Sandbox</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #10151c; height: 100%; overflow: hidden; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #f2f0e9; }
+  #stage { position: relative; width: 1280px; height: 720px; margin: 0 auto; }
+  #game { display: block; width: 1280px; height: 720px; cursor: crosshair; }
+  #hud {
+    position: absolute; top: 0; left: 0; right: 0; height: 52px;
+    display: flex; align-items: center; gap: 14px; padding: 0 14px;
+    background: linear-gradient(rgba(16,21,28,0.92), rgba(16,21,28,0.75));
+    border-bottom: 1px solid rgba(255,255,255,0.12);
+  }
+  #hud h1 { font-size: 22px; letter-spacing: 2px; color: #ffd23e; white-space: nowrap; }
+  #hud h1 span { color: #fff; font-size: 12px; letter-spacing: 1px; display: block; }
+  .stat { font-size: 13px; color: #d8dce2; white-space: nowrap; }
+  .stat b { color: #fff; font-size: 16px; }
+  #chaosWrap { flex: 1; max-width: 220px; }
+  #chaosBarOuter { height: 10px; background: rgba(255,255,255,0.15); border-radius: 5px; overflow: hidden; }
+  #chaosBar { height: 100%; width: 0%; background: linear-gradient(90deg, #7ee081, #ffd23e, #e4572e); transition: width 0.3s; }
+  #chaosPct { font-size: 11px; color: #ffd23e; }
+  .hbtn {
+    background: #232a35; color: #f2f0e9; border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 6px; padding: 6px 10px; font-size: 12px; cursor: pointer; white-space: nowrap;
+  }
+  .hbtn:hover { background: #2f3846; }
+  #toolbar {
+    position: absolute; left: 10px; top: 62px; width: 148px;
+    display: flex; flex-direction: column; gap: 6px; z-index: 5;
+  }
+  #toolbar .tool {
+    display: flex; align-items: center; gap: 8px; text-align: left;
+    background: rgba(16,21,28,0.88); color: #f2f0e9;
+    border: 1px solid rgba(255,255,255,0.18); border-radius: 8px;
+    padding: 8px 10px; font-size: 13px; cursor: pointer;
+  }
+  #toolbar .tool:hover { background: rgba(47,56,70,0.95); }
+  #toolbar .tool.active { border-color: #ffd23e; background: #3a3320; box-shadow: 0 0 0 1px #ffd23e; }
+  #toolbar .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; border: 1px solid rgba(0,0,0,0.4); }
+  #toolHint {
+    position: absolute; left: 10px; bottom: 10px; z-index: 5;
+    background: rgba(16,21,28,0.85); border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 6px; padding: 6px 10px; font-size: 12px; color: #cfd4db; max-width: 420px;
+  }
+  #keysHint {
+    position: absolute; right: 10px; bottom: 10px; z-index: 5;
+    background: rgba(16,21,28,0.85); border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 6px; padding: 6px 10px; font-size: 11px; color: #cfd4db; text-align: right; line-height: 1.5;
+  }
+  #help {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 10;
+    width: 460px; background: #1b212b; border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 12px; padding: 20px 22px; box-shadow: 0 18px 50px rgba(0,0,0,0.55);
+  }
+  #help h2 { color: #ffd23e; font-size: 20px; margin-bottom: 8px; }
+  #help p, #help li { font-size: 13.5px; line-height: 1.55; color: #d8dce2; }
+  #help ul { margin: 8px 0 8px 18px; }
+  #help .hidden { display: none; }
+  .hidden { display: none !important; }
+  #helpClose { margin-top: 12px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1280" height="720"></canvas>
+  <div id="hud">
+    <h1>CRASHYARD<span>physics sandbox</span></h1>
+    <div class="stat">Toppled <b id="scoreToppled">0</b>/<span id="scoreTotal">0</span></div>
+    <div class="stat">Booms <b id="scoreBooms">0</b></div>
+    <div id="chaosWrap">
+      <div id="chaosBarOuter"><div id="chaosBar"></div></div>
+      <div id="chaosPct">0% chaos</div>
+    </div>
+    <div class="stat" id="gravityLabel">Gravity: Normal</div>
+    <button class="hbtn" id="wreckBtn">Swing Wrecker [Space]</button>
+    <button class="hbtn" id="gravityBtn">Gravity [G]</button>
+    <button class="hbtn" id="resetBtn">Reset [R]</button>
+    <button class="hbtn" id="clearBtn">Clear [C]</button>
+    <button class="hbtn" id="muteBtn">Sound: On</button>
+    <button class="hbtn" id="helpBtn">How to play</button>
+  </div>
+  <div id="toolbar"></div>
+  <div id="toolHint">Drag parts around</div>
+  <div id="keysHint">Drag: move &amp; throw &nbsp;·&nbsp; Scroll: rotate<br>Space: swing wrecker &nbsp;·&nbsp; B: bomb &nbsp;·&nbsp; G: gravity<br>Arrows / A D: drive the car &nbsp;·&nbsp; V: spawn car &nbsp;·&nbsp; X: cut chain<br>Right-click: delete &nbsp;·&nbsp; P: pin a part</div>
+  <div id="help">
+    <h2>Welcome to CrashYard</h2>
+    <p>Build towers, bridges and wacky vehicles from planks, beams, crates, balls and wheels — then smash them with the wrecking ball and bombs.</p>
+    <ul>
+      <li>Pick a part in the left toolbar, click the yard to place it. Scroll to rotate it first.</li>
+      <li>Grab any part with the mouse and drag it, or throw it.</li>
+      <li>Drive the little car with the arrow keys (or A / D). V spawns another car where your mouse is.</li>
+      <li>Space swings the crane's wrecking ball. X cuts its chain. B drops a bomb where your mouse is.</li>
+      <li>P pins a part in place. Right-click deletes a part.</li>
+    </ul>
+    <p>Your chaos score counts every part you knock out of place. How much of the yard can you flatten?</p>
+    <button class="hbtn" id="helpClose">Start building</button>
+  </div>
+</div>
+<script src="vendor/matter.min.js"></script>
+<script src="src/1-config.js"></script>
+<script src="src/2-random.js"></script>
+<script src="src/3-sound.js"></script>
+<script src="src/4-parts.js"></script>
+<script src="src/5-world.js"></script>
+<script src="src/6-input.js"></script>
+<script src="src/7-render.js"></script>
+<script src="src/8-shots.js"></script>
+<script src="src/9-main.js"></script>
+</body>
+</html>
